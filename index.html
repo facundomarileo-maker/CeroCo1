@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CeroCO - Detectores de Monóxido de Carbono</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    html { scroll-behavior: smooth; }
+
+    /* Variables de tema: Modo Claro por defecto y Modo Oscuro */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-control: #f1f5f9;
+      --bg-control-hover: #e2e8f0;
+      --bg-viewer: #eef2f6;
+      --bg-preview: #f1f5f9;
+      --text-main: #1e293b;
+      --text-heading: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --border-light: #e2e8f0;
+      --border-soft: #f1f5f9;
+      --border-input: #cbd5e1;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --wa-bg: #16a34a;
+      --wa-hover: #15803d;
+      --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      --shadow-modal: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    body.dark-mode {
+      --bg-page: #0b0f13;
+      --bg-surface: #141b22;
+      --bg-card: #1b242d;
+      --bg-control: #1f2933;
+      --bg-control-hover: #2d3a47;
+      --bg-viewer: #0b0f13;
+      --bg-preview: #0d1217;
+      --text-main: #e2e8f0;
+      --text-heading: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-subtle: #94a3b8;
+      --border-light: #26323f;
+      --border-soft: #1e2936;
+      --border-input: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --wa-bg: #16a34a;
+      --wa-hover: #22c55e;
+      --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.45);
+      --shadow-modal: 0 14px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    header {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-light);
+      padding: 0.85rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      gap: 1rem;
+      flex-wrap: wrap;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .brand-logo-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .brand-logo-img {
+      height: 64px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .brand-logo-img--footer {
+      height: 52px;
+    }
+
+    .brand-logo-fallback {
+      display: none;
+      align-items: center;
+      height: 54px;
+    }
+
+    .brand-logo-fallback--footer {
+      height: 46px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      margin-left: 1.25rem;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-weight: 600;
+      transition: color 0.2s ease;
+    }
+    nav a:first-child { margin-left: 0; }
+    nav a:hover { color: var(--accent); }
+
+    .btn-theme {
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border-input);
+      background-color: var(--bg-control);
+      color: var(--text-heading);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-theme:hover { background-color: var(--bg-control-hover); }
+
+    .hero-buy {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 2rem;
+      max-width: 1120px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: 1rem;
+      box-shadow: var(--shadow-card);
+      align-items: start;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Contenedor del Prototipo 3D */
+    .viewer3d-box {
+      background: var(--bg-viewer);
+      border: 1px solid var(--border-light);
+      border-radius: 0.75rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewer3d-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .viewer3d-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-heading);
+    }
+
+    .btn-lid {
+      padding: 0.45rem 0.9rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border-input);
+      background: var(--bg-surface);
+      color: var(--text-heading);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    .btn-lid:hover { background: var(--bg-control-hover); }
+
+    #viewer3d-canvas-wrap {
+      width: 100%;
+      height: 390px;
+      cursor: grab;
+      touch-action: none;
+    }
+    #viewer3d-canvas-wrap:active { cursor: grabbing; }
+
+    .product-img-container {
+      margin-top: 0.75rem;
+      text-align: center;
+    }
+    .product-img-container img {
+      width: 100%;
+      max-height: 170px;
+      object-fit: contain;
+      border-radius: 0.5rem;
+    }
+
+    .buy-details h1 { font-size: 2rem; color: var(--text-heading); margin-bottom: 0.5rem; }
+    .buy-details p { color: var(--text-muted); line-height: 1.5; }
+    .price { font-size: 1.75rem; color: var(--accent); font-weight: 700; margin: 1rem 0; }
+    .quantity-control { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0; }
+    .quantity-control button {
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-control);
+      color: var(--text-heading);
+      font-size: 1.2rem;
+      cursor: pointer;
+      border-radius: 0.375rem;
+    }
+    .quantity-control button:hover { background: var(--bg-control-hover); }
+    #cantidad-val { font-weight: 700; font-size: 1.1rem; color: var(--text-heading); min-width: 24px; text-align: center; }
+    .total-price { font-size: 1.25rem; font-weight: 700; color: var(--text-heading); margin-top: 1rem; }
+
+    .btn-buy {
+      display: block;
+      width: 100%;
+      padding: 1rem;
+      background-color: var(--accent);
+      color: white;
+      text-align: center;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 1.25rem;
+      transition: background-color 0.2s ease;
+    }
+    .btn-buy:hover { background-color: var(--accent-hover); }
+
+    .btn-whatsapp {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 0.95rem 1rem;
+      background-color: var(--wa-bg);
+      color: #ffffff;
+      text-decoration: none;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 0.75rem;
+      transition: background-color 0.2s ease;
+    }
+    .btn-whatsapp:hover { background-color: var(--wa-hover); }
+
+    /* Sección de Características */
+    .features-section {
+      max-width: 1120px;
+      margin: 3rem auto;
+      padding: 2rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: 1rem;
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .features-section h2 { font-size: 1.8rem; color: var(--text-heading); margin-bottom: 1.5rem; text-align: center; }
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .feature-card:last-child { margin-bottom: 0; }
+    .feature-card h3 { font-size: 1.3rem; color: var(--text-heading); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+    .feature-card p { color: var(--text-muted); line-height: 1.6; font-size: 1rem; }
+
+    .prevention-list { list-style: disc; margin-left: 1.5rem; color: var(--text-muted); line-height: 1.6; }
+    .prevention-list li { margin-bottom: 0.35rem; }
+    .prevention-list strong { color: var(--text-main); }
+
+    .led-list { list-style: none; margin-top: 1rem; }
+    .led-item { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.98rem; color: var(--text-main); line-height: 1.5; }
+    .led-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex-shrink: 0; margin-top: 0.25rem; }
+    .led-green { background-color: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.4); }
+    .led-yellow { background-color: #eab308; box-shadow: 0 0 8px rgba(234, 179, 8, 0.4); }
+    .led-red { background-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
+
+    footer.site-footer {
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border-light);
+      text-align: center;
+      padding: 2rem 1rem;
+      margin-top: 4rem;
+      color: var(--text-subtle);
+      font-size: 0.9rem;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .footer-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+    .footer-tagline { max-width: 600px; color: var(--text-muted); }
+    .footer-copy {
+      border-top: 1px solid var(--border-soft);
+      width: 100%;
+      padding-top: 1rem;
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+    }
+
+    /* Estilos de la ventana emergente (Modal) */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.55);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    .modal-content {
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 1.75rem;
+      border-radius: 1rem;
+      max-width: 500px;
+      width: 100%;
+      position: relative;
+      box-shadow: var(--shadow-modal);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .close-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-subtle);
+    }
+    .close-btn:hover { color: var(--text-heading); }
+    .modal-content h2 { margin-bottom: 0.75rem; color: var(--text-heading); font-size: 1.4rem; }
+
+    .order-summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+
+    .form-group { margin-bottom: 0.85rem; text-align: left; }
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+      color: var(--text-main);
+      font-size: 0.9rem;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 0.7rem 0.75rem;
+      border: 1px solid var(--border-input);
+      background: var(--bg-card);
+      color: var(--text-heading);
+      border-radius: 0.375rem;
+      font-size: 0.95rem;
+    }
+    .form-group textarea {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.82rem;
+      background: var(--bg-preview);
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .modal-status-note {
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      .hero-buy { grid-template-columns: 1fr; padding: 1.25rem; }
+      nav a { margin-left: 0.75rem; font-size: 0.9rem; }
+      .brand-logo-img { height: 52px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="#" class="brand-logo-link" aria-label="Inicio CeroCO">
+      <img
+        src="CeroCO.png"
+        alt="Logo CeroCO"
+        class="brand-logo-img"
+        onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
+      >
+      <span class="brand-logo-fallback" aria-hidden="true">
+        <svg viewBox="0 0 250 72" width="175" height="50">
+          <path d="M22 22 C13 30, 13 44, 22 52" fill="none" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M16 17 C5 28, 5 46, 16 57" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+          <text x="125" y="48" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="40" fill="#2563EB">CeroCO</text>
+          <path d="M228 22 C237 30, 237 44, 228 52" fill="none" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M234 17 C245 28, 245 46, 234 57" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </span>
+    </a>
+
+    <div class="header-right">
+      <nav>
+        <a href="#comprar">Comprar</a>
+        <a href="#acciones">Acciones</a>
+        <a href="#caracteristicas">Características</a>
+        <a href="#concientizacion">¿Que es el monoxido de carbono?</a>
+        <a href="#contacto">Preguntas frecuentes y contacto</a>
+      </nav>
+      <button type="button" id="btn-theme-toggle" class="btn-theme" onclick="alternarTema()">Modo Oscuro</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-buy" id="comprar">
+      <div>
+        <div class="viewer3d-box">
+          <div class="viewer3d-toolbar">
+            <span class="viewer3d-title">Prototipo 3D · CeroCO (Girar 360° y Zoom)</span>
+            <button type="button" id="btn3d-lid" class="btn-lid" onclick="alternarTapa3D()">Quitar Tapa</button>
+          </div>
+          <div id="viewer3d-canvas-wrap" title="Arrastrá para girar y usá la rueda para hacer zoom"></div>
+        </div>
+
+        <div class="product-img-container">
+          <img id="foto-prototipo" src="Gemini_Generated_Image_77a0qv77a0qv77a0-removebg-preview.png" alt="Detector CeroCO">
+        </div>
+      </div>
+
+      <div class="buy-details">
+        <h1>Detector de Monóxido de Carbono</h1>
+        <p>Prevení la presencia de CO con alerta de LEDs y alarma sonora.</p>
+        <div class="price">$32.000 ARS</div>
+
+        <div class="quantity-control">
+          <label for="cantidad">Cantidad:</label>
+          <button type="button" onclick="cambiarCantidad(-1)">-</button>
+          <span id="cantidad-val">1</span>
+          <button type="button" onclick="cambiarCantidad(1)">+</button>
+        </div>
+
+        <div class="total-price">
+          Total: $<span id="monto-total">32.000</span> ARS
+        </div>
+
+        <button type="button" class="btn-buy" onclick="abrirModal()">Comprar Ahora</button>
+      </div>
+    </section>
+
+    <!-- Sección de Compra de Acciones ($3.250 ARS c/u) -->
+    <section class="features-section" id="acciones">
+      <h2>Invertí en CeroCO — Comprá una Acción</h2>
+
+      <div class="feature-card">
+        <h3>📈 Participación Accionaria CeroCO · $3.250 ARS por acción</h3>
+        <p>Sumate al crecimiento de <strong>CeroCO</strong> adquiriendo acciones ordinarias del proyecto. Cada acción tiene un valor de <strong>$3.250 ARS</strong> y podés solicitar desde 1 acción completando tus datos personales y de contacto.</p>
+
+        <div class="quantity-control" style="flex-wrap: wrap; gap: 0.65rem;">
+          <label for="acciones-cantidad-val">Cantidad de acciones:</label>
+          <button type="button" onclick="cambiarCantidadAcciones(-1)">-</button>
+          <span id="acciones-cantidad-val" style="font-weight: 700; font-size: 1.1rem; color: var(--text-heading); min-width: 28px; text-align: center;">1</span>
+          <button type="button" onclick="cambiarCantidadAcciones(1)">+</button>
+          <button type="button" class="btn-lid" onclick="establecerCantidadAcciones(1)">1</button>
+          <button type="button" class="btn-lid" onclick="establecerCantidadAcciones(5)">5</button>
+          <button type="button" class="btn-lid" onclick="establecerCantidadAcciones(10)">10</button>
+          <button type="button" class="btn-lid" onclick="establecerCantidadAcciones(25)">25</button>
+        </div>
+
+        <div class="total-price" style="margin-top: 0.5rem; margin-bottom: 1.25rem;">
+          Total a invertir: $<span id="acciones-monto-total">3.250</span> ARS
+        </div>
+
+        <form id="accionesForm" onsubmit="registrarSolicitudAccion(event)">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem;">
+            <div class="form-group">
+              <label for="accion-nombre">Nombre</label>
+              <input type="text" id="accion-nombre" required placeholder="Ej: Lucía">
+            </div>
+            <div class="form-group">
+              <label for="accion-apellido">Apellido</label>
+              <input type="text" id="accion-apellido" required placeholder="Ej: Fernández">
+            </div>
+            <div class="form-group">
+              <label for="accion-dni">DNI</label>
+              <input type="text" id="accion-dni" required pattern="[0-9.\s]{6,14}" placeholder="Ej: 36.458.912">
+            </div>
+            <div class="form-group">
+              <label for="accion-telefono">Número de Teléfono</label>
+              <input type="tel" id="accion-telefono" required placeholder="Ej: 2901 456789">
+            </div>
+            <div class="form-group">
+              <label for="accion-email">Correo Electrónico</label>
+              <input type="email" id="accion-email" required placeholder="inversor@correo.com">
+            </div>
+            <div class="form-group">
+              <label for="accion-direccion">Dirección / Localidad</label>
+              <input type="text" id="accion-direccion" required placeholder="Ej: Av. San Martín 420, Ushuaia">
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem;">
+            <button type="submit" class="btn-buy" style="margin-top: 0; flex: 1 1 240px;">Solicitar Compra de Acciones</button>
+            <button type="button" class="btn-whatsapp" style="margin-top: 0; flex: 1 1 240px;" onclick="enviarAccionPorWhatsApp()">Enviar Solicitud por WhatsApp</button>
+          </div>
+
+          <div id="acciones-resultado" style="display: none; margin-top: 1rem; padding: 1rem; border-radius: 0.5rem; border: 1px solid var(--border-input); background: var(--bg-surface); color: var(--text-main); font-size: 0.95rem; line-height: 1.55;"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Sección de Características -->
+    <section class="features-section" id="caracteristicas">
+      <h2>Sistema Avanzado de Alerta Temprana</h2>
+
+      <div class="feature-card">
+        <h3>🔊 Alarma Sonora de Alta Sensibilidad</h3>
+        <p>El dispositivo cuenta con una alarma sonora potente que se activa al instante al detectar la presencia de monóxido de carbono en el aire. De esta forma, te alerta a tiempo ante cualquier peligro, incluso mientras dormís.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>💡 Indicadores Lumínicos de Monitoreo Continuo</h3>
+        <p>Equipado con un sistema visual de tres luces LED de lectura intuitiva que informan en tiempo real la calidad del aire ambiental:</p>
+
+        <ul class="led-list">
+          <li class="led-item">
+            <span class="led-dot led-green"></span>
+            <div><strong>LED Verde (Estado Óptimo):</strong> Indica un ambiente seguro y totalmente libre de concentraciones peligrosas de CO.</div>
+          </li>
+          <li class="led-item">
+            <span class="led-dot led-yellow"></span>
+            <div><strong>LED Amarillo (Precaución):</strong> Detecta una baja presencia de CO. Aunque no representa un riesgo inminente, señala la necesidad de ventilar el ambiente y revisar artefactos a gas o calefacción.</div>
+          </li>
+          <li class="led-item">
+            <span class="led-dot led-red"></span>
+            <div><strong>LED Rojo (Alerta Crítica):</strong> Advierte sobre un nivel peligroso de monóxido de carbono en el aire. Se requiere evacuación inmediata y ventilación del área.</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="feature-card">
+        <h3>🔌 Alimentación mediante Puerto USB</h3>
+        <p>Se conecta fácilmente a través de un puerto USB estándar. Esto permite mantener el dispositivo encendido las 24 horas de forma práctica, económica y sin depender del cambio de pilas.</p>
+      </div>
+    </section>
+
+    <!-- Sección Informativa y de Concientización -->
+    <section class="features-section" id="concientizacion">
+      <h2>⚠️ El Peligro del Monóxido de Carbono (CO)</h2>
+
+      <div class="feature-card">
+        <h3>¿Qué es el Monóxido de Carbono?</h3>
+        <p>El monóxido de carbono es un gas altamente tóxico que se produce por la combustión incompleta de materiales como gas, madera, carbón o kerosén (presente en calefones, estufas, cocinas y motores). Es conocido como <strong>"el asesino silencioso"</strong> porque no tiene olor, ni color, ni sabor, y no irrita los ojos ni la garganta.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>¿Por qué es tan peligroso?</h3>
+        <p>Al ser inhalado, el CO reemplaza al oxígeno en la sangre, impidiendo que llegue a los órganos vitales como el corazón y el cerebro. Los síntomas de intoxicación suelen confundirse con una gripe o malestar común (dolor de cabeza, mareos, náuseas, debilidad), lo que hace que la persona no reaccione a tiempo, pudiendo causar consecuencias graves o fatales en pocos minutos.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>¿Cómo prevenir accidentes en el hogar?</h3>
+        <ul class="prevention-list">
+          <li>Mantener los ambientes adecuadamente ventilados.</li>
+          <li>Hacer revisar periódicamente los artefactos a gas por un gasista matriculado.</li>
+          <li>Verificar que la llama de los quemadores sea siempre de color azul (una llama amarilla o anaranjada es señal de mala combustión).</li>
+          <li>Instalar el detector continuo <strong>CeroCO</strong> que alerta a tiempo ante la mínima presencia de este gas.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Sección Preguntas Frecuentes y Contacto -->
+    <section class="features-section" id="contacto">
+      <h2>Preguntas Frecuentes y Contacto</h2>
+
+      <div class="feature-card">
+        <h3>❓ ¿Dónde debo instalar el dispositivo?</h3>
+        <p>Se recomienda colocarlo en dormitorios o ambientes con artefactos a gas (estufas, calefones, cocinas), a una altura media/alta en la pared y lejos de corrientes de aire directas.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>❓ ¿Tiene mantenimiento o requiere cambio de filtros?</h3>
+        <p>No, el detector CeroCO no requiere filtros ni mantenimiento complejo. Solo se recomienda mantener la rejilla limpia de polvo pasándole un paño seco de vez en cuando.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>❓ ¿Qué debo hacer si la alarma empieza a sonar?</h3>
+        <p>Lo primero es abrir inmediatamente puertas y ventanas para ventilar el lugar, apagar todos los artefactos a gas o calefacción y salir al aire libre. No vuelvas a ingresar hasta que el ambiente se haya ventilado por completo.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>❓ ¿Funciona si se corta la luz?</h3>
+        <p>Al alimentarse por puerto USB, podés mantenerlo encendido conectándolo a la corriente, una computadora o a un cargador portátil para que siga protegiéndote incluso durante un corte de energía.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>❓ ¿Cuántos detectores necesito para mi casa?</h3>
+        <p>Lo ideal es contar con al menos un detector por cada ambiente donde haya artefactos de combustión (estufas, calefones, termotanques) y uno cerca de los dormitorios para escuchar la alarma de noche.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>❓ ¿Cuánto tarda en llegar mi pedido?</h3>
+        <p>Los envíos se realizan dentro de las 24 a 48 horas hábiles posteriores a la compra hacia todo el país. Recibirás el código de seguimiento por correo electrónico.</p>
+      </div>
+
+      <div class="feature-card">
+        <h3>📩 ¿Tenés alguna duda o consulta?</h3>
+        <p>Escribinos a nuestro correo de atención al cliente: <strong>ceroco@gmail.com</strong>.</p>
+      </div>
+    </section>
+
+    <!-- Pie de página (Footer) -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <a href="#" class="brand-logo-link" aria-label="CeroCO">
+          <img
+            src="CeroCO.png"
+            alt="Logo CeroCO"
+            class="brand-logo-img brand-logo-img--footer"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
+          >
+          <span class="brand-logo-fallback brand-logo-fallback--footer" aria-hidden="true">
+            <svg viewBox="0 0 250 72" width="150" height="44">
+              <path d="M22 22 C13 30, 13 44, 22 52" fill="none" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M16 17 C5 28, 5 46, 16 57" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+              <text x="125" y="48" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700" font-size="40" fill="#2563EB">CeroCO</text>
+              <path d="M228 22 C237 30, 237 44, 228 52" fill="none" stroke="#93C5FD" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M234 17 C245 28, 245 46, 234 57" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </a>
+        <p class="footer-tagline">
+          Protegiendo tu hogar y a tu familia del monóxido de carbono con tecnología de alerta temprana.
+        </p>
+        <div class="footer-copy">
+          &copy; 2026 <strong>CeroCO</strong>. Todos los derechos reservados.
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Ventana emergente (Modal) con flujo de pedido por WhatsApp -->
+  <div class="modal-overlay" id="modalCheckout">
+    <div class="modal-content">
+      <button type="button" class="close-btn" onclick="cerrarModal()">&times;</button>
+
+      <h2>Datos para el Pedido por WhatsApp</h2>
+
+      <div class="order-summary-bar">
+        <span>Cantidad: <strong id="modal-cantidad-val">1</strong></span>
+        <span>Total: <strong>$<span id="modal-monto-total">32.000</span> ARS</strong></span>
+      </div>
+
+      <form id="checkoutForm" onsubmit="enviarPedidoPorWhatsApp(event)">
+        <div class="form-group">
+          <label for="nombre">Nombre Completo</label>
+          <input type="text" id="nombre" required oninput="actualizarVistaPreviaWhatsApp()" placeholder="Ej: Juan Pérez">
+        </div>
+        <div class="form-group">
+          <label for="email">Correo Electrónico</label>
+          <input type="email" id="email" required oninput="actualizarVistaPreviaWhatsApp()" placeholder="ejemplo@correo.com">
+        </div>
+        <div class="form-group">
+          <label for="telefono">Número de Teléfono</label>
+          <input type="tel" id="telefono" required oninput="actualizarVistaPreviaWhatsApp()" placeholder="Ej: 11 1234 5678">
+        </div>
+        <div class="form-group">
+          <label for="direccion">Dirección de Entrega</label>
+          <input type="text" id="direccion" required oninput="actualizarVistaPreviaWhatsApp()" placeholder="Calle y número, Ciudad">
+        </div>
+        <div class="form-group">
+          <label for="wa-preview">Vista previa del mensaje de WhatsApp</label>
+          <textarea id="wa-preview" rows="6" readonly></textarea>
+        </div>
+
+        <button type="submit" class="btn-whatsapp">Enviar Pedido por WhatsApp</button>
+        <p id="wa-status-note" class="modal-status-note" style="display: none;"></p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const precioUnitario = 32000;
+    const precioAccion = 3250;
+    // Número personal de destino en formato internacional para Argentina (549 + 2901658068)
+    const NUMERO_WHATSAPP_PERSONAL = '5492901658068';
+    const WHATSAPP_PHONE = NUMERO_WHATSAPP_PERSONAL;
+    let cantidad = 1;
+    let cantidadAcciones = 1;
+    let modoOscuro = false;
+
+    // Coordenadas locales exactas sobre la placa (boardGroup) para alinear componentes y tapa sin desfasajes
+    const HARDWARE_LAYOUT = {
+      boardOffset: { x: 0.25, y: 0.22, z: 0.0 },
+      esp8266: { x: -2.3, z: -0.15 },
+      mq7Board: { x: 1.9, z: 0.72 },
+      // Centro exacto de la rejilla/malla metálica del MQ-7 en coordenadas locales de placa y mundo
+      mq7CapOffset: { x: 0.22, z: -0.02, radius: 0.54 },
+      dht11: { x: 1.23, z: -1.16 },
+      buzzer: { x: 2.65, z: -1.04, radius: 0.46 },
+      leds: {
+        x: -1.14,
+        zGreen: -0.14,
+        zYellow: -0.58,
+        zRed: -1.02,
+        radius: 0.115
+      }
+    };
+
+    function cambiarCantidadAcciones(cambio) {
+      establecerCantidadAcciones(cantidadAcciones + cambio);
+    }
+
+    function establecerCantidadAcciones(nuevaCantidad) {
+      cantidadAcciones = Math.max(1, Math.min(500, parseInt(nuevaCantidad, 10) || 1));
+      const cantEl = document.getElementById('acciones-cantidad-val');
+      const totalEl = document.getElementById('acciones-monto-total');
+      if (cantEl) cantEl.innerText = cantidadAcciones;
+      if (totalEl) totalEl.innerText = (cantidadAcciones * precioAccion).toLocaleString('es-AR');
+    }
+
+    function obtenerDatosInversor() {
+      return {
+        nombre: (document.getElementById('accion-nombre')?.value || '').trim(),
+        apellido: (document.getElementById('accion-apellido')?.value || '').trim(),
+        dni: (document.getElementById('accion-dni')?.value || '').trim(),
+        telefono: (document.getElementById('accion-telefono')?.value || '').trim(),
+        email: (document.getElementById('accion-email')?.value || '').trim(),
+        direccion: (document.getElementById('accion-direccion')?.value || '').trim()
+      };
+    }
+
+    function construirMensajeAccionWhatsApp(datos) {
+      const totalARS = '$' + (cantidadAcciones * precioAccion).toLocaleString('es-AR') + ' ARS';
+      return [
+        'Hola CeroCO! Quiero solicitar la compra de acciones:',
+        '• Cantidad de acciones: ' + cantidadAcciones,
+        '• Valor por acción: $3.250 ARS',
+        '• Total a invertir: ' + totalARS,
+        '• Nombre: ' + (datos.nombre || '(Pendiente)'),
+        '• Apellido: ' + (datos.apellido || '(Pendiente)'),
+        '• DNI: ' + (datos.dni || '(Pendiente)'),
+        '• Teléfono: ' + (datos.telefono || '(Pendiente)'),
+        '• Correo: ' + (datos.email || '(Pendiente)'),
+        '• Dirección: ' + (datos.direccion || '(Pendiente)')
+      ].join('\n');
+    }
+
+    function registrarSolicitudAccion(event) {
+      event.preventDefault();
+      const form = document.getElementById('accionesForm');
+      if (form && !form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      const datos = obtenerDatosInversor();
+      const totalARS = '$' + (cantidadAcciones * precioAccion).toLocaleString('es-AR') + ' ARS';
+      const box = document.getElementById('acciones-resultado');
+      if (box) {
+        box.innerHTML =
+          '<strong>Solicitud de compra de acciones registrada:</strong><br>' +
+          'Inversor: <strong>' + datos.nombre + ' ' + datos.apellido + '</strong> (DNI: ' + datos.dni + ')<br>' +
+          'Acciones solicitadas: <strong>' + cantidadAcciones + '</strong> × $3.250 ARS = <strong>' + totalARS + '</strong><br>' +
+          'Contacto: ' + datos.telefono + ' · ' + datos.email + ' · ' + datos.direccion;
+        box.style.display = 'block';
+      }
+    }
+
+    function enviarAccionPorWhatsApp() {
+      const form = document.getElementById('accionesForm');
+      if (form && !form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      const datos = obtenerDatosInversor();
+      const mensaje = construirMensajeAccionWhatsApp(datos);
+      const numeroDestino = String(NUMERO_WHATSAPP_PERSONAL || WHATSAPP_PHONE).replace(/\D/g, '');
+      const url = 'https://wa.me/' + numeroDestino + '?text=' + encodeURIComponent(mensaje);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // Alterna entre Modo Claro y Modo Oscuro en toda la página, el modal y el entorno 3D
+    function alternarTema() {
+      modoOscuro = !modoOscuro;
+      document.body.classList.toggle('dark-mode', modoOscuro);
+      const btnTheme = document.getElementById('btn-theme-toggle');
+      if (btnTheme) {
+        btnTheme.textContent = modoOscuro ? 'Modo Claro' : 'Modo Oscuro';
+      }
+      if (window.ceroco3D && typeof window.ceroco3D.setTheme === 'function') {
+        window.ceroco3D.setTheme(modoOscuro);
+      }
+    }
+
+    function cambiarCantidad(cambio) {
+      cantidad += cambio;
+      if (cantidad < 1) cantidad = 1;
+      const totalFormateado = (cantidad * precioUnitario).toLocaleString('es-AR');
+      document.getElementById('cantidad-val').innerText = cantidad;
+      document.getElementById('monto-total').innerText = totalFormateado;
+      document.getElementById('modal-cantidad-val').innerText = cantidad;
+      document.getElementById('modal-monto-total').innerText = totalFormateado;
+      actualizarVistaPreviaWhatsApp();
+    }
+
+    function construirMensajeWhatsApp() {
+      const nombre = (document.getElementById('nombre')?.value || '').trim() || '(Pendiente)';
+      const email = (document.getElementById('email')?.value || '').trim() || '(Pendiente)';
+      const telefono = (document.getElementById('telefono')?.value || '').trim() || '(Pendiente)';
+      const direccion = (document.getElementById('direccion')?.value || '').trim() || '(Pendiente)';
+      const totalARS = '$' + (cantidad * precioUnitario).toLocaleString('es-AR') + ' ARS';
+
+      return [
+        'Hola CeroCO! Quiero realizar el siguiente pedido:',
+        '• Producto: Detector de Monóxido de Carbono CeroCO',
+        '• Cantidad: ' + cantidad,
+        '• Precio unitario: $32.000 ARS',
+        '• Total: ' + totalARS,
+        '• Nombre: ' + nombre,
+        '• Email: ' + email,
+        '• Teléfono: ' + telefono,
+        '• Dirección: ' + direccion
+      ].join('\n');
+    }
+
+    function actualizarVistaPreviaWhatsApp() {
+      const preview = document.getElementById('wa-preview');
+      if (preview) {
+        preview.value = construirMensajeWhatsApp();
+      }
+    }
+
+    function abrirModal() {
+      const totalFormateado = (cantidad * precioUnitario).toLocaleString('es-AR');
+      document.getElementById('modal-cantidad-val').innerText = cantidad;
+      document.getElementById('modal-monto-total').innerText = totalFormateado;
+      actualizarVistaPreviaWhatsApp();
+      const note = document.getElementById('wa-status-note');
+      if (note) note.style.display = 'none';
+      document.getElementById('modalCheckout').style.display = 'flex';
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalCheckout').style.display = 'none';
+    }
+
+    // Abre WhatsApp hacia tu número personal (5492901658058) sin vaciar la cantidad ni marcar como compra finalizada
+    function enviarPedidoPorWhatsApp(event) {
+      event.preventDefault();
+      const mensaje = construirMensajeWhatsApp();
+      const preview = document.getElementById('wa-preview');
+      if (preview) preview.value = mensaje;
+
+      const numeroDestino = String(NUMERO_WHATSAPP_PERSONAL || WHATSAPP_PHONE).replace(/\D/g, '');
+      const url = 'https://wa.me/' + numeroDestino + '?text=' + encodeURIComponent(mensaje);
+      window.open(url, '_blank', 'noopener,noreferrer');
+
+      const note = document.getElementById('wa-status-note');
+      if (note) {
+        note.textContent = 'Se abrió WhatsApp hacia tu número (2901 658068) con el mensaje listo para enviar. Tu cantidad y datos siguen disponibles para revisión.';
+        note.style.display = 'block';
+      }
+    }
+
+    // Visor 3D interactivo realista con Three.js + OrbitControls (encuadre estándar y solo Quitar/Poner Tapa)
+    function alternarTapa3D() {
+      if (!window.ceroco3D) return;
+      window.ceroco3D.isLidOpen = !window.ceroco3D.isLidOpen;
+      const btnLid = document.getElementById('btn3d-lid');
+      if (btnLid) {
+        btnLid.textContent = window.ceroco3D.isLidOpen ? 'Poner Tapa' : 'Quitar Tapa';
+      }
+    }
+
+    // --- TEXTURAS PROCEDURALES Y GEMELO DIGITAL 3D REALISTA (THREE.JS + ORBITCONTROLS) ---
+    function buildStudioEnvMap3D(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x0f131c);
+
+      const panelGeo = new THREE.PlaneGeometry(16, 16);
+      const topLight = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      topLight.position.set(0, 11, 0);
+      topLight.rotation.x = Math.PI / 2;
+      envScene.add(topLight);
+
+      const rightLight = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide }));
+      rightLight.position.set(11, 4, 6);
+      rightLight.lookAt(0, 0, 0);
+      envScene.add(rightLight);
+
+      const leftLight = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xfef3c7, side: THREE.DoubleSide }));
+      leftLight.position.set(-11, 3, -5);
+      leftLight.lookAt(0, 0, 0);
+      envScene.add(leftLight);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    function createRed3DPrintTexture(isFloor = false) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#E01E19';
+      c.fillRect(0, 0, 512, 512);
+
+      if (isFloor) {
+        c.strokeStyle = 'rgba(255, 110, 100, 0.25)';
+        c.lineWidth = 4;
+        for (let i = -512; i < 1024; i += 24) {
+          c.beginPath();
+          c.moveTo(i, 0);
+          c.lineTo(i + 512, 512);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(i + 512, 0);
+          c.lineTo(i, 512);
+          c.stroke();
+        }
+      } else {
+        for (let y = 0; y < 512; y += 3) {
+          c.fillStyle = y % 6 === 0 ? 'rgba(255, 120, 110, 0.24)' : 'rgba(90, 5, 5, 0.3)';
+          c.fillRect(0, y, 512, 1.5);
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function createPerfboardTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#AD6F34';
+      c.fillRect(0, 0, 1024, 512);
+
+      for (let i = 0; i < 2200; i++) {
+        c.fillStyle = i % 2 === 0 ? 'rgba(120, 68, 20, 0.14)' : 'rgba(218, 158, 92, 0.1)';
+        c.fillRect(Math.random() * 1024, Math.random() * 512, 16, 2);
+      }
+
+      const cols = 38;
+      const rows = 19;
+      const stepX = 1024 / cols;
+      const stepY = 512 / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const cx = (col + 0.5) * stepX;
+          const cy = (r + 0.5) * stepY;
+
+          c.beginPath();
+          c.arc(cx, cy, 8.6, 0, Math.PI * 2);
+          c.fillStyle = '#D9A760';
+          c.fill();
+
+          c.beginPath();
+          c.arc(cx - 1.2, cy - 1.2, 7.0, 0, Math.PI * 2);
+          c.fillStyle = '#ECC88B';
+          c.fill();
+
+          c.beginPath();
+          c.arc(cx, cy, 3.6, 0, Math.PI * 2);
+          c.fillStyle = '#1B120B';
+          c.fill();
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createESP8266PCBTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 1024;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#09182E';
+      c.fillRect(0, 0, 512, 1024);
+
+      c.strokeStyle = '#10284A';
+      c.lineWidth = 4;
+      for (let i = 0; i < 14; i++) {
+        c.beginPath();
+        c.moveTo(95 + i * 23, 390);
+        c.lineTo(95 + i * 23, 870);
+        c.stroke();
+      }
+
+      const leftPins = ['A0', 'G', 'VU', 'S3', 'S2', 'S1', 'SC', 'S0', 'SK', 'G', '3V', 'EN', 'RST', 'G', 'VIN'];
+      const rightPins = ['D0', 'D1', 'D2', 'D3', 'D4', '3V', 'G', 'D5', 'D6', 'D7', 'D8', 'RX', 'TX', 'G', '3V'];
+
+      c.font = 'bold 20px monospace';
+      c.textBaseline = 'middle';
+
+      leftPins.forEach((label, idx) => {
+        const y = 95 + idx * 56;
+        c.fillStyle = '#EAB308';
+        c.beginPath();
+        c.arc(34, y, 11, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#050B14';
+        c.beginPath();
+        c.arc(34, y, 5, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#F8FAFC';
+        c.textAlign = 'left';
+        c.fillText(label, 54, y);
+      });
+
+      rightPins.forEach((label, idx) => {
+        const y = 95 + idx * 56;
+        c.fillStyle = '#EAB308';
+        c.beginPath();
+        c.arc(478, y, 11, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#050B14';
+        c.beginPath();
+        c.arc(478, y, 5, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#F8FAFC';
+        c.textAlign = 'right';
+        c.fillText(label, 456, y);
+      });
+
+      c.fillStyle = '#F8FAFC';
+      c.font = 'bold 20px monospace';
+      c.textAlign = 'left';
+      c.fillText('Ver 0.1', 395, 52);
+
+      c.textAlign = 'center';
+      c.font = 'bold 24px monospace';
+      c.fillText('LoLin', 395, 795);
+
+      c.font = 'bold 20px monospace';
+      c.fillText('RST', 122, 932);
+      c.fillText('FLASH', 390, 932);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createESP12ShieldTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+
+      const grad = c.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#CBD5E1');
+      grad.addColorStop(0.5, '#F1F5F9');
+      grad.addColorStop(1, '#94A3B8');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, 512, 512);
+
+      c.fillStyle = '#1E293B';
+      c.strokeStyle = '#1E293B';
+      c.lineWidth = 4;
+
+      c.beginPath();
+      c.arc(92, 86, 36, 0, Math.PI * 2);
+      c.stroke();
+
+      c.font = 'bold 42px sans-serif';
+      c.fillText('Wi Fi', 165, 100);
+
+      c.font = 'bold 24px monospace';
+      c.fillText('MODEL', 44, 175);
+      c.fillText('VENDOR', 44, 212);
+      c.font = 'bold 28px monospace';
+      c.fillText('ESP8266MOD', 175, 192);
+
+      c.font = 'bold 68px sans-serif';
+      c.fillText('FC', 44, 310);
+
+      c.font = '24px monospace';
+      c.fillText('ISM 2.4GHz', 185, 255);
+      c.fillText('PA +25dBm', 185, 292);
+      c.fillText('802.11b/g/n', 185, 328);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createMQ7PCBTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#0A58CA';
+      c.fillRect(0, 0, 512, 512);
+
+      c.strokeStyle = '#1971F5';
+      c.lineWidth = 7;
+      c.strokeRect(22, 22, 468, 468);
+
+      c.fillStyle = '#FFFFFF';
+      c.font = 'bold 34px monospace';
+      c.save();
+      c.translate(64, 395);
+      c.rotate(-Math.PI / 2);
+      c.fillText('Flying-Fish', 0, 0);
+      c.restore();
+
+      c.font = 'bold 24px monospace';
+      c.fillText('MH MQ Sensor', 145, 65);
+
+      c.font = 'bold 22px monospace';
+      c.fillText('AO  DO  GND  VCC', 115, 468);
+
+      c.font = '16px monospace';
+      c.fillText('DOUT_LED', 95, 110);
+      c.fillText('POWER_LED', 315, 110);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createSteelMeshTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#262A32';
+      c.fillRect(0, 0, 512, 512);
+
+      const step = 10;
+      for (let y = 0; y < 512; y += step) {
+        for (let x = 0; x < 512; x += step) {
+          c.fillStyle = '#94A3B8';
+          c.fillRect(x, y + 2, step - 2, 3.5);
+          c.fillStyle = '#E2E8F0';
+          c.fillRect(x + 2, y, 3.5, step - 2);
+          c.fillStyle = 'rgba(0,0,0,0.5)';
+          c.fillRect(x + 5, y + 5, 3.5, 3.5);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createBuzzerTopTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#16181D';
+      c.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 5000; i++) {
+        c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.18)';
+        c.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+
+      const px = 385;
+      const py = 256;
+      c.strokeStyle = '#3F4451';
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(px, py, 42, 0, Math.PI * 2);
+      c.stroke();
+
+      c.fillStyle = '#4B5262';
+      c.fillRect(px - 22, py - 4, 44, 8);
+      c.fillRect(px - 4, py - 22, 8, 44);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createDHT11FrontTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#18A0E8';
+      c.fillRect(0, 0, 256, 256);
+
+      c.fillStyle = '#0C659C';
+      const cols = 4;
+      const rows = 8;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const x = 44 + col * 46;
+          const y = 32 + r * 24;
+          c.fillRect(x, y, 22, 11);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createResistorBodyTexture(band1, band2, band3) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const c = canvas.getContext('2d');
+
+      const grad = c.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#D7B98E');
+      grad.addColorStop(0.5, '#F3DEC0');
+      grad.addColorStop(1, '#B89567');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, 256, 128);
+
+      c.fillStyle = band1;
+      c.fillRect(46, 0, 18, 128);
+
+      c.fillStyle = band2;
+      c.fillRect(84, 0, 18, 128);
+
+      c.fillStyle = band3;
+      c.fillRect(122, 0, 18, 128);
+
+      c.fillStyle = '#D4AF37';
+      c.fillRect(198, 0, 18, 128);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createLidTopTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 640;
+      const c = canvas.getContext('2d');
+
+      c.fillStyle = '#DF1D18';
+      c.fillRect(0, 0, 1024, 640);
+
+      for (let y = 0; y < 640; y += 4) {
+        c.fillStyle = y % 8 === 0 ? 'rgba(255, 130, 120, 0.16)' : 'rgba(85, 5, 5, 0.22)';
+        c.fillRect(0, y, 1024, 2);
+      }
+
+      c.strokeStyle = 'rgba(255, 210, 200, 0.25)';
+      c.lineWidth = 4;
+      c.strokeRect(18, 18, 988, 604);
+
+      c.fillStyle = 'rgba(255, 245, 240, 0.9)';
+      c.font = 'bold 28px monospace';
+      c.textAlign = 'center';
+      c.fillText('CERO CO · DETECTOR DE MONÓXIDO', 350, 95);
+
+      c.font = 'bold 17px monospace';
+      c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      c.fillText('NORMAL', 210, 252);
+      c.fillText('ALERTA', 210, 326);
+      c.fillText('PELIGRO', 210, 400);
+
+      c.font = '14px monospace';
+      c.fillStyle = 'rgba(255, 220, 215, 0.8)';
+      c.fillText('100% PLA · SNAP-FIT', 512, 604);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createGlowSpriteTexture(hexColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const c = canvas.getContext('2d');
+      const col = new THREE.Color(hexColor);
+      const r = Math.round(col.r * 255);
+      const g = Math.round(col.g * 255);
+      const b = Math.round(col.b * 255);
+
+      const grad = c.createRadialGradient(128, 128, 4, 128, 128, 124);
+      grad.addColorStop(0, `rgba(${r},${g},${b},0.92)`);
+      grad.addColorStop(0.32, `rgba(${r},${g},${b},0.42)`);
+      grad.addColorStop(0.7, `rgba(${r},${g},${b},0.12)`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+
+      c.fillStyle = grad;
+      c.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function buildEnclosure3D(envMap) {
+      const caseGroup = new THREE.Group();
+      const plaTex = createRed3DPrintTexture(false);
+      const floorTex = createRed3DPrintTexture(true);
+
+      const plaWallMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe6201a,
+        map: plaTex,
+        roughness: 0.42,
+        metalness: 0.04,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.45,
+        envMap,
+        envMapIntensity: 0.65
+      });
+
+      const plaFloorMat = new THREE.MeshStandardMaterial({
+        color: 0xd91b16,
+        map: floorTex,
+        roughness: 0.5,
+        metalness: 0.04,
+        envMap,
+        envMapIntensity: 0.5
+      });
+
+      const outerW = 7.4;
+      const outerD = 4.9;
+      const wallT = 0.24;
+      const wallH = 1.42;
+      const baseH = 0.22;
+
+      const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(outerW, baseH, outerD), plaFloorMat);
+      baseMesh.position.set(0, baseH / 2, 0);
+      baseMesh.receiveShadow = true;
+      baseMesh.castShadow = true;
+      caseGroup.add(baseMesh);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(outerW, wallH, wallT), plaWallMat);
+      backWall.position.set(0, baseH + wallH / 2, -outerD / 2 + wallT / 2);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      caseGroup.add(backWall);
+
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(outerW, wallH, wallT), plaWallMat);
+      frontWall.position.set(0, baseH + wallH / 2, outerD / 2 - wallT / 2);
+      frontWall.castShadow = true;
+      frontWall.receiveShadow = true;
+      caseGroup.add(frontWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, outerD - wallT * 2), plaWallMat);
+      leftWall.position.set(-outerW / 2 + wallT / 2, baseH + wallH / 2, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      caseGroup.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, outerD - wallT * 2), plaWallMat);
+      rightWall.position.set(outerW / 2 - wallT / 2, baseH + wallH / 2, 0);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      caseGroup.add(rightWall);
+
+      return caseGroup;
+    }
+
+    function buildEnclosureLid3D(envMap) {
+      const lidGroup = new THREE.Group();
+      const lidTopTex = createLidTopTexture();
+      const plaSideTex = createRed3DPrintTexture(false);
+
+      const plaSideMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe6201a,
+        map: plaSideTex,
+        roughness: 0.4,
+        metalness: 0.04,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.42,
+        envMap,
+        envMapIntensity: 0.65
+      });
+
+      const lidTopMat = new THREE.MeshPhysicalMaterial({
+        map: lidTopTex,
+        roughness: 0.38,
+        metalness: 0.04,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.4,
+        envMap,
+        envMapIntensity: 0.65
+      });
+
+      const outerW = 7.46;
+      const outerD = 4.96;
+      const topThick = 0.14;
+      const skirtH = 0.26;
+      const skirtT = 0.15;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(-outerW / 2, -outerD / 2);
+      shape.lineTo(outerW / 2, -outerD / 2);
+      shape.lineTo(outerW / 2, outerD / 2);
+      shape.lineTo(-outerW / 2, outerD / 2);
+      shape.closePath();
+
+      const addRectHole = (cx, cz, w, d) => {
+        const x0 = cx - w / 2;
+        const x1 = cx + w / 2;
+        const y0 = -cz - d / 2;
+        const y1 = -cz + d / 2;
+        const hole = new THREE.Path();
+        hole.moveTo(x0, y0);
+        hole.lineTo(x0, y1);
+        hole.lineTo(x1, y1);
+        hole.lineTo(x1, y0);
+        hole.closePath();
+        shape.holes.push(hole);
+      };
+
+      // Coordenadas mundiales exactas (X, Z) derivadas del tablero + offset local de cada componente
+      const mq7WorldX = HARDWARE_LAYOUT.boardOffset.x + HARDWARE_LAYOUT.mq7Board.x + HARDWARE_LAYOUT.mq7CapOffset.x;
+      const mq7WorldZ = HARDWARE_LAYOUT.boardOffset.z + HARDWARE_LAYOUT.mq7Board.z + HARDWARE_LAYOUT.mq7CapOffset.z;
+      const mq7HoleSize = HARDWARE_LAYOUT.mq7CapOffset.radius * 2 + 0.16;
+
+      const ledsWorldX = HARDWARE_LAYOUT.boardOffset.x + HARDWARE_LAYOUT.leds.x;
+      const ledsZMin = HARDWARE_LAYOUT.boardOffset.z + HARDWARE_LAYOUT.leds.zRed;
+      const ledsZMax = HARDWARE_LAYOUT.boardOffset.z + HARDWARE_LAYOUT.leds.zGreen;
+      const ledsCenterZ = (ledsZMin + ledsZMax) / 2;
+      const ledsSlotDepth = (ledsZMax - ledsZMin) + HARDWARE_LAYOUT.leds.radius * 2 + 0.18;
+
+      const buzzerWorldX = HARDWARE_LAYOUT.boardOffset.x + HARDWARE_LAYOUT.buzzer.x;
+      const buzzerWorldZ = HARDWARE_LAYOUT.boardOffset.z + HARDWARE_LAYOUT.buzzer.z;
+      const buzzerHoleSize = HARDWARE_LAYOUT.buzzer.radius * 2 + 0.16;
+
+      const dhtWorldX = HARDWARE_LAYOUT.boardOffset.x + HARDWARE_LAYOUT.dht11.x;
+      const dhtWorldZ = HARDWARE_LAYOUT.boardOffset.z + HARDWARE_LAYOUT.dht11.z;
+
+      addRectHole(mq7WorldX, mq7WorldZ, mq7HoleSize, mq7HoleSize);
+      addRectHole(ledsWorldX, ledsCenterZ, HARDWARE_LAYOUT.leds.radius * 2 + 0.22, ledsSlotDepth);
+      addRectHole(buzzerWorldX, buzzerWorldZ, buzzerHoleSize, buzzerHoleSize);
+      addRectHole(dhtWorldX, dhtWorldZ, 0.78, 0.64);
+
+      const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: topThick,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.025,
+        bevelSegments: 2
+      });
+      extrudeGeo.rotateX(Math.PI / 2);
+
+      const uvs = extrudeGeo.attributes.uv;
+      for (let i = 0; i < uvs.count; i++) {
+        const u = (uvs.getX(i) + outerW / 2) / outerW;
+        const v = 1.0 - (uvs.getY(i) + outerD / 2) / outerD;
+        uvs.setXY(i, u, v);
+      }
+
+      const topPlate = new THREE.Mesh(extrudeGeo, [lidTopMat, plaSideMat]);
+      topPlate.position.set(0, skirtH + topThick, 0);
+      topPlate.castShadow = true;
+      topPlate.receiveShadow = true;
+      lidGroup.add(topPlate);
+
+      const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(outerW, skirtH, skirtT), plaSideMat);
+      skirtBack.position.set(0, skirtH / 2, -outerD / 2 + skirtT / 2);
+      lidGroup.add(skirtBack);
+
+      const skirtFront = new THREE.Mesh(new THREE.BoxGeometry(outerW, skirtH, skirtT), plaSideMat);
+      skirtFront.position.set(0, skirtH / 2, outerD / 2 - skirtT / 2);
+      lidGroup.add(skirtFront);
+
+      const skirtLeft = new THREE.Mesh(new THREE.BoxGeometry(skirtT, skirtH, outerD - skirtT * 2), plaSideMat);
+      skirtLeft.position.set(-outerW / 2 + skirtT / 2, skirtH / 2, 0);
+      lidGroup.add(skirtLeft);
+
+      const skirtRight = new THREE.Mesh(new THREE.BoxGeometry(skirtT, skirtH, outerD - skirtT * 2), plaSideMat);
+      skirtRight.position.set(outerW / 2 - skirtT / 2, skirtH / 2, 0);
+      lidGroup.add(skirtRight);
+
+      const tabGeo = new THREE.BoxGeometry(0.45, 0.09, 0.12);
+      const tabFront1 = new THREE.Mesh(tabGeo, plaSideMat);
+      tabFront1.position.set(-1.6, 0.04, outerD / 2 - skirtT - 0.04);
+      lidGroup.add(tabFront1);
+
+      const tabFront2 = new THREE.Mesh(tabGeo, plaSideMat);
+      tabFront2.position.set(1.6, 0.04, outerD / 2 - skirtT - 0.04);
+      lidGroup.add(tabFront2);
+
+      const tabBack1 = new THREE.Mesh(tabGeo, plaSideMat);
+      tabBack1.position.set(-1.6, 0.04, -outerD / 2 + skirtT + 0.04);
+      lidGroup.add(tabBack1);
+
+      const tabBack2 = new THREE.Mesh(tabGeo, plaSideMat);
+      tabBack2.position.set(1.6, 0.04, -outerD / 2 + skirtT + 0.04);
+      lidGroup.add(tabBack2);
+
+      lidGroup.position.set(0, 1.62, 0);
+      return lidGroup;
+    }
+
+    function buildESP8266NodeMCU3D(envMap) {
+      const espGroup = new THREE.Group();
+      const pcbTex = createESP8266PCBTexture();
+      const shieldTex = createESP12ShieldTexture();
+
+      const pcbMat = new THREE.MeshStandardMaterial({
+        map: pcbTex,
+        roughness: 0.42,
+        metalness: 0.12,
+        envMap,
+        envMapIntensity: 0.5
+      });
+
+      const metalMat = new THREE.MeshStandardMaterial({
+        color: 0xd0d7de,
+        metalness: 0.86,
+        roughness: 0.28,
+        envMap,
+        envMapIntensity: 1.15
+      });
+
+      const shieldMat = new THREE.MeshStandardMaterial({
+        map: shieldTex,
+        metalness: 0.82,
+        roughness: 0.32,
+        envMap,
+        envMapIntensity: 1.1
+      });
+
+      const icBlackMat = new THREE.MeshStandardMaterial({
+        color: 0x16191f,
+        roughness: 0.55,
+        metalness: 0.1
+      });
+
+      const pcb = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.09, 2.75), pcbMat);
+      pcb.position.y = 0.045;
+      pcb.castShadow = true;
+      pcb.receiveShadow = true;
+      espGroup.add(pcb);
+
+      const headerGeo = new THREE.BoxGeometry(0.14, 0.14, 2.42);
+      const leftHeader = new THREE.Mesh(headerGeo, icBlackMat);
+      leftHeader.position.set(-0.62, 0.16, -0.05);
+      espGroup.add(leftHeader);
+
+      const rightHeader = new THREE.Mesh(headerGeo, icBlackMat);
+      rightHeader.position.set(0.62, 0.16, -0.05);
+      espGroup.add(rightHeader);
+
+      const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.46), metalMat);
+      usbPort.position.set(-0.18, 0.16, 1.24);
+      usbPort.castShadow = true;
+      espGroup.add(usbPort);
+
+      const btnGeo = new THREE.BoxGeometry(0.22, 0.12, 0.22);
+      const rstBtn = new THREE.Mesh(btnGeo, metalMat);
+      rstBtn.position.set(-0.42, 0.15, 0.92);
+      espGroup.add(rstBtn);
+
+      const flashBtn = new THREE.Mesh(btnGeo, metalMat);
+      flashBtn.position.set(0.42, 0.15, 0.92);
+      espGroup.add(flashBtn);
+
+      const cp2102 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.32), icBlackMat);
+      cp2102.position.set(0.0, 0.12, 0.78);
+      espGroup.add(cp2102);
+
+      const shieldBase = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 1.18), metalMat);
+      shieldBase.position.set(0.02, 0.16, -0.58);
+      shieldBase.castShadow = true;
+      espGroup.add(shieldBase);
+
+      const shieldTop = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.14), shieldMat);
+      shieldTop.rotation.x = -Math.PI / 2;
+      shieldTop.position.set(0.02, 0.232, -0.58);
+      espGroup.add(shieldTop);
+
+      const espD4LedMat = new THREE.MeshStandardMaterial({
+        color: 0x0e7490,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 0.0,
+        roughness: 0.25
+      });
+      const d4Led = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.14), espD4LedMat);
+      d4Led.position.set(0.34, 0.11, 0.22);
+      espGroup.add(d4Led);
+
+      return { espGroup, espD4LedMat };
+    }
+
+    function buildMQ7Sensor3D(envMap) {
+      const mq7Group = new THREE.Group();
+      const pcbTex = createMQ7PCBTexture();
+      const meshTex = createSteelMeshTexture();
+
+      const pcbMat = new THREE.MeshStandardMaterial({
+        map: pcbTex,
+        roughness: 0.38,
+        metalness: 0.15,
+        envMap,
+        envMapIntensity: 0.5
+      });
+
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0x9aa3b0,
+        metalness: 0.78,
+        roughness: 0.34,
+        envMap,
+        envMapIntensity: 1.1
+      });
+
+      const meshMat = new THREE.MeshStandardMaterial({
+        map: meshTex,
+        metalness: 0.85,
+        roughness: 0.3,
+        envMap,
+        envMapIntensity: 1.2
+      });
+
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        metalness: 0.75,
+        roughness: 0.38
+      });
+
+      const pcb = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.09, 1.22), pcbMat);
+      pcb.position.y = 0.045;
+      pcb.castShadow = true;
+      pcb.receiveShadow = true;
+      mq7Group.add(pcb);
+
+      const pot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.2, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 })
+      );
+      pot.position.set(-0.56, 0.18, 0.26);
+      mq7Group.add(pot);
+
+      const capCenterX = HARDWARE_LAYOUT.mq7CapOffset.x;
+      const capCenterZ = HARDWARE_LAYOUT.mq7CapOffset.z;
+      const capRadius = HARDWARE_LAYOUT.mq7CapOffset.radius;
+
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(capRadius + 0.02, capRadius + 0.03, 0.08, 32), trimMat);
+      baseRing.position.set(capCenterX, 0.13, capCenterZ);
+      mq7Group.add(baseRing);
+
+      const sideWall = new THREE.Mesh(new THREE.CylinderGeometry(capRadius, capRadius, 0.36, 32, 1, true), capMat);
+      sideWall.position.set(capCenterX, 0.34, capCenterZ);
+      sideWall.castShadow = true;
+      mq7Group.add(sideWall);
+
+      const topMeshDisc = new THREE.Mesh(new THREE.CylinderGeometry(capRadius - 0.025, capRadius - 0.025, 0.03, 32), meshMat);
+      topMeshDisc.position.set(capCenterX, 0.515, capCenterZ);
+      mq7Group.add(topMeshDisc);
+
+      const mqDoutLedMat = new THREE.MeshStandardMaterial({
+        color: 0x15803d,
+        emissive: 0x22c55e,
+        emissiveIntensity: 0.45,
+        roughness: 0.3
+      });
+      const doutLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.12), mqDoutLedMat);
+      doutLed.position.set(-0.42, 0.11, -0.36);
+      mq7Group.add(doutLed);
+
+      const pwrLed = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.05, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.65 })
+      );
+      pwrLed.position.set(0.58, 0.11, -0.44);
+      mq7Group.add(pwrLed);
+
+      return { mq7Group, mqDoutLedMat };
+    }
+
+    function buildDHT11Sensor3D(envMap) {
+      const dhtGroup = new THREE.Group();
+      const frontTex = createDHT11FrontTexture();
+
+      const bodyMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1298e0,
+        roughness: 0.38,
+        metalness: 0.05,
+        clearcoat: 0.2,
+        envMap,
+        envMapIntensity: 0.6
+      });
+
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: frontTex,
+        roughness: 0.45,
+        metalness: 0.05
+      });
+
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.44), bodyMat);
+      housing.position.y = 0.33;
+      housing.castShadow = true;
+      housing.receiveShadow = true;
+      dhtGroup.add(housing);
+
+      const grilleFace = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.62), frontMat);
+      grilleFace.position.set(0, 0.33, 0.222);
+      dhtGroup.add(grilleFace);
+
+      const legMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.25 });
+      [-0.16, 0, 0.16].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), legMat);
+        leg.position.set(lx, -0.06, 0);
+        dhtGroup.add(leg);
+      });
+
+      return dhtGroup;
+    }
+
+    function buildBuzzer3D(envMap) {
+      const buzzerGroup = new THREE.Group();
+      const topTex = createBuzzerTopTexture();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x17191e,
+        roughness: 0.52,
+        metalness: 0.08,
+        envMap,
+        envMapIntensity: 0.45
+      });
+
+      const topMat = new THREE.MeshStandardMaterial({
+        map: topTex,
+        roughness: 0.55,
+        metalness: 0.1
+      });
+
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.54, 32), bodyMat);
+      cyl.position.y = 0.27;
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      buzzerGroup.add(cyl);
+
+      const topCap = new THREE.Mesh(new THREE.CircleGeometry(0.455, 32), topMat);
+      topCap.rotation.x = -Math.PI / 2;
+      topCap.position.y = 0.542;
+      buzzerGroup.add(topCap);
+
+      const waveMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide
+      });
+      const buzzerWaveMesh = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.64, 32), waveMat);
+      buzzerWaveMesh.rotation.x = -Math.PI / 2;
+      buzzerWaveMesh.position.y = 0.58;
+      buzzerGroup.add(buzzerWaveMesh);
+
+      return { buzzerGroup, buzzerWaveMesh };
+    }
+
+    function buildLEDsAndResistors3D(envMap) {
+      const ledsGroup = new THREE.Group();
+
+      const makeLedMat = (baseHex, emissiveHex) =>
+        new THREE.MeshPhysicalMaterial({
+          color: baseHex,
+          emissive: emissiveHex,
+          emissiveIntensity: 0.4,
+          roughness: 0.24,
+          metalness: 0.02,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.18,
+          envMap,
+          envMapIntensity: 0.8
+        });
+
+      const greenLedMat = makeLedMat(0x22c55e, 0x22c55e);
+      const yellowLedMat = makeLedMat(0xeab308, 0xfacc15);
+      const redLedMat = makeLedMat(0xef4444, 0xf87171);
+
+      const makeCoreMat = (hex) =>
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.25,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+
+      const greenCoreMat = makeCoreMat(0x4ade80);
+      const yellowCoreMat = makeCoreMat(0xfef08a);
+      const redCoreMat = makeCoreMat(0xff6b6b);
+
+      const makeHaloSprite = (hex) => {
+        const tex = createGlowSpriteTexture(hex);
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.08,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(0.95, 0.95, 1);
+        return sprite;
+      };
+
+      const greenHaloMesh = makeHaloSprite(0x22c55e);
+      const yellowHaloMesh = makeHaloSprite(0xfacc15);
+      const redHaloMesh = makeHaloSprite(0xef4444);
+
+      const wireMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.25 });
+
+      const buildSingleLed = (zPos, ledMat, coreMat, haloSprite) => {
+        const g = new THREE.Group();
+        g.position.set(HARDWARE_LAYOUT.leds.x, 0, zPos);
+
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.34, 24), ledMat);
+        body.position.y = 0.23;
+        body.castShadow = true;
+        g.add(body);
+
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), ledMat);
+        dome.position.y = 0.40;
+        dome.castShadow = true;
+        g.add(dome);
+
+        const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), coreMat);
+        innerCore.position.y = 0.35;
+        g.add(innerCore);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.116, 0.014, 10, 24),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, transparent: true, opacity: 0.55 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.06;
+        g.add(rim);
+
+        const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 8), wireMat);
+        leg1.position.set(0.03, 0.03, -0.03);
+        g.add(leg1);
+
+        const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.12, 8), wireMat);
+        leg2.position.set(0.03, 0.03, 0.03);
+        g.add(leg2);
+
+        haloSprite.position.set(0, 0.43, 0);
+        g.add(haloSprite);
+
+        ledsGroup.add(g);
+      };
+
+      buildSingleLed(HARDWARE_LAYOUT.leds.zGreen, greenLedMat, greenCoreMat, greenHaloMesh);
+      buildSingleLed(HARDWARE_LAYOUT.leds.zYellow, yellowLedMat, yellowCoreMat, yellowHaloMesh);
+      buildSingleLed(HARDWARE_LAYOUT.leds.zRed, redLedMat, redCoreMat, redHaloMesh);
+
+      const resTex = createResistorBodyTexture('#DC2626', '#DC2626', '#78350F');
+      const resBodyMat = new THREE.MeshStandardMaterial({
+        map: resTex,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+
+      const addResistor = (x, y, z, rotY) => {
+        const rg = new THREE.Group();
+        rg.position.set(x, y, z);
+        rg.rotation.y = rotY;
+
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.34, 16), resBodyMat);
+        cyl.rotation.z = Math.PI / 2;
+        cyl.castShadow = true;
+        rg.add(cyl);
+
+        const lead1 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8), wireMat);
+        lead1.rotation.z = Math.PI / 2;
+        lead1.position.x = -0.26;
+        rg.add(lead1);
+
+        const lead2 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 8), wireMat);
+        lead2.rotation.z = Math.PI / 2;
+        lead2.position.x = 0.26;
+        rg.add(lead2);
+
+        ledsGroup.add(rg);
+      };
+
+      addResistor(-0.35, 0.12, -0.22, 0.25);
+      addResistor(-0.32, 0.12, -0.62, -0.18);
+      addResistor(-0.38, 0.12, -1.02, 0.35);
+
+      return {
+        ledsGroup,
+        greenLedMat,
+        yellowLedMat,
+        redLedMat,
+        greenCoreMat,
+        yellowCoreMat,
+        redCoreMat,
+        greenHaloMesh,
+        yellowHaloMesh,
+        redHaloMesh
+      };
+    }
+
+    function buildWires3D() {
+      const wiresGroup = new THREE.Group();
+
+      const makeWire = (pts, hexColor, radius = 0.022) => {
+        const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+        const geo = new THREE.TubeGeometry(curve, 24, radius, 8, false);
+        const mat = new THREE.MeshStandardMaterial({
+          color: hexColor,
+          roughness: 0.38,
+          metalness: 0.05
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        wiresGroup.add(mesh);
+      };
+
+      makeWire([[-1.85, 0.14, 0.95], [-1.3, 0.12, 0.7], [-0.4, 0.1, 0.45], [1.15, 0.12, 0.65]], 0xef4444);
+      makeWire([[-1.85, 0.14, 0.75], [-1.2, 0.1, 0.35], [-0.2, 0.1, 0.15], [1.15, 0.12, 0.45]], 0x1e293b);
+      makeWire([[-1.85, 0.14, 0.55], [-1.1, 0.12, -0.14], [-0.55, 0.12, -0.14]], 0x22c55e);
+      makeWire([[-1.85, 0.14, 0.35], [-1.1, 0.12, -0.58], [-0.55, 0.12, -0.58]], 0xeab308);
+      makeWire([[-1.85, 0.14, 0.15], [-1.1, 0.12, -1.02], [-0.55, 0.12, -1.02]], 0xf97316);
+      makeWire([[-1.85, 0.14, -0.45], [0.2, 0.12, -1.15], [1.48, 0.12, -1.16]], 0x38bdf8);
+      makeWire([[-1.85, 0.14, -0.65], [0.6, 0.12, -0.95], [2.9, 0.12, -1.04]], 0xa855f7);
+
+      return wiresGroup;
+    }
+
+    (function initPrototipo3D() {
+      const wrap = document.getElementById('viewer3d-canvas-wrap');
+      if (!wrap || typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') return;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(modoOscuro ? 0x0b0f13 : 0xeef2f6);
+
+      const width = wrap.clientWidth || 560;
+      const height = wrap.clientHeight || 390;
+
+      const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+      camera.position.set(0, 7.6, 8.6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      wrap.innerHTML = '';
+      wrap.appendChild(renderer.domElement);
+
+      const envMap = buildStudioEnvMap3D(renderer);
+      scene.environment = envMap;
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.enableRotate = true;
+      controls.enableZoom = true;
+      controls.enablePan = false;
+      controls.target.set(0, 0.55, 0);
+      controls.minDistance = 4.2;
+      controls.maxDistance = 15.5;
+      controls.maxPolarAngle = Math.PI * 0.485;
+
+      const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.85);
+      hemiLight.position.set(0, 12, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      keyLight.position.set(5.5, 9.5, 6.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 28;
+      const d = 6.5;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+      rimLight.position.set(-6, 5, -5);
+      scene.add(rimLight);
+
+      const rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      const caseGroup = buildEnclosure3D(envMap);
+      rootGroup.add(caseGroup);
+
+      const lidGroup = buildEnclosureLid3D(envMap);
+      rootGroup.add(lidGroup);
+
+      const boardGroup = new THREE.Group();
+      boardGroup.position.set(HARDWARE_LAYOUT.boardOffset.x, HARDWARE_LAYOUT.boardOffset.y, HARDWARE_LAYOUT.boardOffset.z);
+      rootGroup.add(boardGroup);
+
+      const perfTex = createPerfboardTexture();
+      const perfMat = new THREE.MeshStandardMaterial({
+        map: perfTex,
+        roughness: 0.48,
+        metalness: 0.12,
+        envMap,
+        envMapIntensity: 0.45
+      });
+      const perfboard = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.11, 3.75), perfMat);
+      perfboard.position.set(0, 0.055, 0);
+      perfboard.castShadow = true;
+      perfboard.receiveShadow = true;
+      boardGroup.add(perfboard);
+
+      const { espGroup, espD4LedMat } = buildESP8266NodeMCU3D(envMap);
+      espGroup.position.set(HARDWARE_LAYOUT.esp8266.x, 0.11, HARDWARE_LAYOUT.esp8266.z);
+      boardGroup.add(espGroup);
+
+      const { mq7Group, mqDoutLedMat } = buildMQ7Sensor3D(envMap);
+      mq7Group.position.set(HARDWARE_LAYOUT.mq7Board.x, 0.11, HARDWARE_LAYOUT.mq7Board.z);
+      boardGroup.add(mq7Group);
+
+      const dhtGroup = buildDHT11Sensor3D(envMap);
+      dhtGroup.position.set(HARDWARE_LAYOUT.dht11.x, 0.11, HARDWARE_LAYOUT.dht11.z);
+      boardGroup.add(dhtGroup);
+
+      const { buzzerGroup, buzzerWaveMesh } = buildBuzzer3D(envMap);
+      buzzerGroup.position.set(HARDWARE_LAYOUT.buzzer.x, 0.11, HARDWARE_LAYOUT.buzzer.z);
+      boardGroup.add(buzzerGroup);
+
+      const {
+        ledsGroup,
+        greenLedMat,
+        yellowLedMat,
+        redLedMat,
+        greenCoreMat,
+        yellowCoreMat,
+        redCoreMat,
+        greenHaloMesh,
+        yellowHaloMesh,
+        redHaloMesh
+      } = buildLEDsAndResistors3D(envMap);
+      ledsGroup.position.set(0, 0.11, 0);
+      boardGroup.add(ledsGroup);
+
+      const wiresGroup = buildWires3D();
+      wiresGroup.position.set(0, 0.11, 0);
+      boardGroup.add(wiresGroup);
+
+      const greenLight = new THREE.PointLight(0x22c55e, 0.35, 3.2);
+      greenLight.position.set(HARDWARE_LAYOUT.leds.x + 0.25, 0.6, HARDWARE_LAYOUT.leds.zGreen);
+      boardGroup.add(greenLight);
+
+      const yellowLight = new THREE.PointLight(0xfacc15, 0.35, 3.2);
+      yellowLight.position.set(HARDWARE_LAYOUT.leds.x + 0.25, 0.6, HARDWARE_LAYOUT.leds.zYellow);
+      boardGroup.add(yellowLight);
+
+      const redLight = new THREE.PointLight(0xef4444, 0.4, 3.5);
+      redLight.position.set(HARDWARE_LAYOUT.leds.x + 0.25, 0.6, HARDWARE_LAYOUT.leds.zRed);
+      boardGroup.add(redLight);
+
+      const espD4Light = new THREE.PointLight(0x22d3ee, 0.0, 2.2);
+      espD4Light.position.set(-1.96, 0.55, 0.07);
+      boardGroup.add(espD4Light);
+
+      window.ceroco3D = {
+        scene,
+        camera,
+        renderer,
+        controls,
+        lidGroup,
+        isLidOpen: false,
+        lidProgress: 0,
+        setTheme(isDark) {
+          scene.background = new THREE.Color(isDark ? 0x0b0f13 : 0xeef2f6);
+        }
+      };
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.getElapsedTime();
+
+        const targetLid = window.ceroco3D.isLidOpen ? 1 : 0;
+        window.ceroco3D.lidProgress += (targetLid - window.ceroco3D.lidProgress) * Math.min(1, dt * 8);
+        const lp = window.ceroco3D.lidProgress;
+        lidGroup.position.set(-0.35 * lp, 1.62 + 2.35 * lp, 0.15 * lp);
+        lidGroup.rotation.set(-0.08 * lp, 0.04 * lp, 0.14 * lp);
+        lidGroup.visible = lp < 0.995;
+
+        const pulse = 0.5 + 0.5 * Math.sin(t * 7.5);
+        greenLedMat.emissiveIntensity = 0.45 + 0.15 * Math.sin(t * 2);
+        yellowLedMat.emissiveIntensity = 0.65 + 0.35 * pulse;
+        redLedMat.emissiveIntensity = 1.25 + 0.85 * pulse;
+
+        greenCoreMat.opacity = 0.25 + 0.1 * Math.sin(t * 2);
+        yellowCoreMat.opacity = 0.35 + 0.35 * pulse;
+        redCoreMat.opacity = 0.55 + 0.45 * pulse;
+
+        greenHaloMesh.material.opacity = 0.12 + 0.05 * Math.sin(t * 2);
+        yellowHaloMesh.material.opacity = 0.18 + 0.22 * pulse;
+        redHaloMesh.material.opacity = 0.35 + 0.4 * pulse;
+        const redScale = 0.95 + 0.35 * pulse;
+        redHaloMesh.scale.set(redScale, redScale, 1);
+
+        greenLight.intensity = 0.3 + 0.1 * Math.sin(t * 2);
+        yellowLight.intensity = 0.4 + 0.35 * pulse;
+        redLight.intensity = 0.9 + 0.95 * pulse;
+
+        espD4LedMat.emissiveIntensity = 0.25 + 0.25 * Math.sin(t * 3);
+        espD4Light.intensity = 0.15;
+        mqDoutLedMat.emissiveIntensity = 0.45 + 0.25 * pulse;
+
+        const wavePhase = (t * 2.2) % 1;
+        buzzerWaveMesh.position.y = 0.58 + wavePhase * 0.45;
+        const waveScale = 0.95 + wavePhase * 0.65;
+        buzzerWaveMesh.scale.set(waveScale, waveScale, 1);
+        buzzerWaveMesh.material.opacity = (1 - wavePhase) * 0.42;
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        const w = wrap.clientWidth || 560;
+        const h = wrap.clientHeight || 390;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      animate();
+    })();
+
+    actualizarVistaPreviaWhatsApp();
+  </script>
+
+</body>
+</html>
